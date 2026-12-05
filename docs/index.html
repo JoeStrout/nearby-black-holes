@@ -11,7 +11,9 @@
   canvas.dragging { cursor: grabbing; }
   #panel { position: absolute; top: 12px; left: 12px; max-width: 280px; padding: 10px 12px;
            background: rgba(10, 14, 28, 0.78); border: 1px solid #243049; border-radius: 6px; }
-  #panel h1 { font-size: 15px; margin: 0 0 4px; color: #fff; }
+  #panel h1 { display: inline; font-size: 15px; margin: 0; color: #fff; }
+  #panel summary { cursor: pointer; user-select: none; color: #fff; }
+  #panel details[open] summary { margin-bottom: 4px; }
   #panel p { margin: 4px 0; color: #9aa7c0; }
   #panel label { display: block; margin-top: 6px; cursor: pointer; }
   #routes { margin: 4px 0 0 20px; color: #9aa7c0; display: none; }
@@ -26,16 +28,18 @@
 <body>
 <canvas id="map"></canvas>
 <div id="panel">
-  <h1>The Sun's neighbourhood</h1>
+  <details open>
+  <summary><h1>The Sun's neighbourhood</h1></summary>
   <p>The disc lies in the Galactic plane, with rings every 100 light years. Each star stands on a line from
      its spot on the disc.</p>
   <p id="count"></p>
-  <p>Drag to rotate, scroll to zoom, double-click to reset. Hover over a star for details.
+  <p>Drag to rotate, scroll or pinch to zoom, double-click to reset. Hover over a star for details.
      Zoom in to see more names.</p>
   <label><input type="checkbox" id="names" checked> Show names</label>
   <label><input type="checkbox" id="showRoutes"> Show routes</label>
   <div id="routes"></div>
   <label><input type="checkbox" id="spin"> Rotate slowly</label>
+  </details>
 </div>
 <div id="tip"></div>
 
@@ -343,30 +347,73 @@ function drawLabels() {
 }
 
 // ---- Interaction ---------------------------------------------------------------------------
-let drag = null;
+// One pointer drags to rotate; two pointers (touch) pinch to zoom.
+let drag = null, pinchDist = 0;
+let tapStart = null, lastTap = null;   // for double-tap to reset on touch screens
+const pointers = new Map();
+const setZoom = z => { view.zoom = Math.max(0.3, Math.min(40, z)); };
+const pointerDistance = () => {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
 canvas.addEventListener("pointerdown", e => {
-  drag = { x: e.clientX, y: e.clientY };
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
-  canvas.classList.add("dragging");
   hideTip();
+  tapStart = pointers.size === 1 ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+  if (pointers.size === 2) { drag = null; pinchDist = pointerDistance(); }
+  else if (pointers.size === 1) { drag = { x: e.clientX, y: e.clientY }; canvas.classList.add("dragging"); }
 });
 canvas.addEventListener("pointermove", e => {
-  if (!drag) { showTipAt(e.clientX, e.clientY); return; }
+  if (!pointers.has(e.pointerId)) { showTipAt(e.clientX, e.clientY); return; }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const d = pointerDistance();
+    if (pinchDist > 0 && d > 0) { setZoom(view.zoom * d / pinchDist); draw(); }
+    pinchDist = d;
+    return;
+  }
+  if (!drag) return;
   view.yaw -= (e.clientX - drag.x) * 0.006;
   view.pitch = Math.max(-1.55, Math.min(1.55, view.pitch + (e.clientY - drag.y) * 0.006));
   drag = { x: e.clientX, y: e.clientY };
   draw();
 });
-const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
+const resetView = () => { Object.assign(view, DEFAULT_VIEW); draw(); };
+const endDrag = e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  // A quick touch that barely moved is a tap; two taps close together reset the view.
+  // (Mouse users get the dblclick event below.)
+  if (e.type === "pointerup" && e.pointerType !== "mouse" && tapStart && pointers.size === 0 &&
+      e.timeStamp - tapStart.t < 300 && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) < 10) {
+    if (lastTap && e.timeStamp - lastTap.t < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+      lastTap = null;
+      resetView();
+    } else {
+      lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    }
+  } else {
+    lastTap = null;
+  }
+  tapStart = null;
+  if (pointers.size === 1) {          // back to one finger: carry on rotating from where it is
+    const [p] = pointers.values();
+    drag = { x: p.x, y: p.y };
+  } else if (pointers.size === 0) {
+    drag = null;
+    canvas.classList.remove("dragging");
+  }
+};
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("pointerleave", hideTip);
 canvas.addEventListener("wheel", e => {
   e.preventDefault();
-  view.zoom = Math.max(0.3, Math.min(8, view.zoom * Math.exp(-e.deltaY * 0.0015)));
+  setZoom(view.zoom * Math.exp(-e.deltaY * 0.0015));
   draw();
 }, { passive: false });
-canvas.addEventListener("dblclick", () => { Object.assign(view, DEFAULT_VIEW); draw(); });
+canvas.addEventListener("dblclick", resetView);
 
 document.getElementById("names").addEventListener("change", e => { showNames = e.target.checked; draw(); });
 document.getElementById("showRoutes").addEventListener("change", e => {
