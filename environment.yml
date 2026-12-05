@@ -1,0 +1,21 @@
+# Shared Python environment for the Gaia BH21 sub-projects.
+# Create:  micromamba create -f environment.yml
+# Update:  micromamba update -n gaia-bh21 -f environment.yml
+name: gaia-bh21
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  # Core numerics and plotting
+  - numpy
+  - scipy
+  - matplotlib
+  - pandas
+  # Astronomy
+  - astropy        # coordinates, units, time, FITS, constellation lookup
+  - astroquery     # Gaia archive, SIMBAD, VizieR, etc.
+  - pyvo           # generic TAP/VO queries
+  - astroplan      # observability / visibility planning
+  # Papers and notebooks
+  - pypdf          # extract text from paper PDFs
+  - jupyterlab

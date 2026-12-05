@@ -1,0 +1,9 @@
+SELECT source_id, ra, dec, parallax, parallax_error, parallax_over_error,
+  tentative_parallax_bias, pmra, pmra_error, pmdec, pmdec_error,
+  radial_velocity, radial_velocity_error,
+  phot_g_mean_mag, phot_bp_mean_mag, phot_rp_mean_mag, bp_rp,
+  ruwe, astrometric_excess_noise, ipd_frac_multi_peak, visibility_periods_used,
+  unreliable_astrometry, astrometry_origin, l, b,
+  teff, logg, distance_gspphot
+FROM gaiadr4.gaia_source
+WHERE parallax > 4.761905 AND parallax_over_error > 10.0 AND parallax < POWER(10, (8.0 + 10 - phot_g_mean_mag) / 5.0)

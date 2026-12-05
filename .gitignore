@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# Claude Code: personal settings and working folders
+.claude/settings.local.json
+.cc-writes/
+
+# Local copies of papers (redistribution isn't always allowed; references.md links to them)
+papers/
+
+# Large raw archive downloads; the neighborhood/fetch_*.py scripts regenerate them
+neighborhood/*_raw.csv
+neighborhood/stars_sun_to_bh21.csv

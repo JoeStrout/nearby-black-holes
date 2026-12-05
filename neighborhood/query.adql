@@ -1,0 +1,14 @@
+SELECT * FROM (
+  SELECT source_id, ra, dec, parallax, parallax_error, parallax_over_error,
+  tentative_parallax_bias, pmra, pmra_error, pmdec, pmdec_error,
+  radial_velocity, radial_velocity_error,
+  phot_g_mean_mag, phot_bp_mean_mag, phot_rp_mean_mag, bp_rp,
+  ruwe, astrometric_excess_noise, ipd_frac_multi_peak, visibility_periods_used,
+  unreliable_astrometry, astrometry_origin, l, b,
+  teff, logg, distance_gspphot,
+    1000.0/parallax AS d, COS(RADIANS(dec))*COS(RADIANS(ra))*(0.6728276859548461) + COS(RADIANS(dec))*SIN(RADIANS(ra))*(0.4228525247818695) + SIN(RADIANS(dec))*(-0.6070408942552762) AS cth
+  FROM gaiadr4.gaia_source
+  WHERE parallax > 4.417261 AND parallax_over_error > 5.0
+) AS s
+WHERE s.cth > 0 AND s.d*s.cth < 225.0
+  AND s.d*s.d*(1 - s.cth*s.cth) < 625.0

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stellar neighbourhood: Gaia BH21 and BH27</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070f; color: #cfd8ea;
+               font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+  #panel { position: absolute; top: 12px; left: 12px; max-width: 280px; padding: 10px 12px;
+           background: rgba(10, 14, 28, 0.78); border: 1px solid #243049; border-radius: 6px; }
+  #panel h1 { font-size: 15px; margin: 0 0 4px; color: #fff; }
+  #panel p { margin: 4px 0; color: #9aa7c0; }
+  #panel label { display: block; margin-top: 6px; cursor: pointer; }
+  #routes { margin: 4px 0 0 20px; color: #9aa7c0; display: none; }
+  #routes div { margin-top: 3px; }
+  .swatch { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 5px; }
+  #tip { position: absolute; pointer-events: none; display: none; padding: 6px 9px; max-width: 300px;
+         background: rgba(14, 19, 36, 0.94); border: 1px solid #3a4a6e; border-radius: 5px; white-space: nowrap; }
+  #tip b { color: #fff; }
+  #tip .note { white-space: normal; color: #9aa7c0; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="panel">
+  <h1>The Sun's neighbourhood</h1>
+  <p>The disc lies in the Galactic plane, with rings every 100 light years. Each star stands on a line from
+     its spot on the disc.</p>
+  <p id="count"></p>
+  <p>Drag to rotate, scroll to zoom, double-click to reset. Hover over a star for details.
+     Zoom in to see more names.</p>
+  <label><input type="checkbox" id="names" checked> Show names</label>
+  <label><input type="checkbox" id="showRoutes"> Show routes</label>
+  <div id="routes"></div>
+  <label><input type="checkbox" id="spin"> Rotate slowly</label>
+</div>
+<div id="tip"></div>
+
+<script src="stars.js" charset="utf-8"></script>
+<script>
+"use strict";
+
+// ---- Data ----------------------------------------------------------------------------------
+// Galactic Cartesian coordinates in light years, Sun at the origin:
+// +x toward the Galactic centre, +y in the direction of Galactic rotation, +z toward the north Galactic pole.
+const RING_STEP = 100, N_RINGS = Math.ceil(SUBSET.max_ly / RING_STEP), DISC_R = RING_STEP * N_RINGS;
+
+const SPECTRAL_COLOURS = { O: "#9bb0ff", B: "#aabfff", A: "#cad7ff", F: "#f8f7ff",
+                           G: "#fff4ea", K: "#ffd2a1", M: "#ffcc6f", C: "#ff9f5a", S: "#ffb070" };
+
+function colourFor(s) {
+  const letter = (s.sptype || "").trim().charAt(0).toUpperCase();
+  if (SPECTRAL_COLOURS[letter]) return SPECTRAL_COLOURS[letter];
+  const c = s.bp_rp;                  // Gaia colour, when there's no spectral type
+  if (c === undefined) return "#ffffff";
+  if (c < 0.0) return SPECTRAL_COLOURS.B;
+  if (c < 0.3) return SPECTRAL_COLOURS.A;
+  if (c < 0.7) return SPECTRAL_COLOURS.F;
+  if (c < 0.9) return SPECTRAL_COLOURS.G;
+  if (c < 1.6) return SPECTRAL_COLOURS.K;
+  return SPECTRAL_COLOURS.M;
+}
+
+function displayName(s) {
+  if (s.name) return s.name;      // proper name, else Bayer, else Flamsteed (set by make_subset.py)
+  if (s.hip) return "HIP " + s.hip;
+  if (s.hd) return "HD " + s.hd;
+  return "Gaia DR4 " + s.gaia_dr4_source_id;
+}
+
+const objects = STARS.map(s => {
+  const isBH = s.object_type.startsWith("black hole");
+  const isSun = s.name === "Sun";
+  return {
+    data: s, isBH, isSun,
+    x: s.x_gal * LY_PER_PC, y: s.y_gal * LY_PER_PC, z: s.z_gal * LY_PER_PC,
+    colour: isSun ? "#ffe680" : colourFor(s),
+    radius: isSun ? 4.5 : Math.max(2, Math.min(7, 1.2 - 0.85 * s.abs_mag)),
+    label: s.name || null,
+    // Labels are placed in this order, skipping any that would overlap one already placed:
+    // black holes, the Sun, then stars by how bright they look from Earth.
+    labelPriority: isBH ? -100 : isSun ? -99 : (s.vmag ?? s.mag),
+    inBase: s.in_base_map !== false,     // false: in the data only as a route stop
+    stops: Object.keys(ROUTES).filter(k => s[`route_${k}_stop`]).map(k => ({ key: k, n: s[`route_${k}_stop`] })),
+  };
+});
+
+// ---- Routes --------------------------------------------------------------------------------
+const ROUTE_COLOURS = { bh21: "#4fd1ff", bh27: "#c792ff" };
+// For each route, the objects in order: Sun, stop 1 ... stop N, black hole.
+const routePaths = {};
+for (const [key, r] of Object.entries(ROUTES)) {
+  const stops = objects.filter(o => o.data[`route_${key}_stop`])
+                       .sort((a, b) => a.data[`route_${key}_stop`] - b.data[`route_${key}_stop`]);
+  routePaths[key] = [objects.find(o => o.isSun), ...stops, objects.find(o => o.data.name === r.target)];
+}
+let showRoutes = false;
+
+const routesDiv = document.getElementById("routes");
+routesDiv.innerHTML = Object.entries(ROUTES).map(([key, r]) => {
+  const legs = r.legs_ly.map(Math.round);
+  return `<div><span class="swatch" style="background:${ROUTE_COLOURS[key]}"></span>` +
+         `Sun to ${r.target}: ${legs.length - 1} stops, ${Math.round(r.total_ly)} ly ` +
+         `(direct ${Math.round(r.straight_ly)} ly); legs ${Math.min(...legs)}–${Math.max(...legs)} ly</div>`;
+}).join("");
+const nContext = objects.filter(o => o.inBase && !o.isBH && !o.isSun).length;
+document.getElementById("count").textContent =
+  `Showing ${nContext} stars within ${SUBSET.max_ly} ly: the ${SUBSET.n_luminous} most luminous, ` +
+  `plus those brighter than magnitude ${SUBSET.landmark_mag} in our sky and named stars within ` +
+  `${SUBSET.near_ly} ly. Also the Sun and two black holes.`;
+let showNames = true;
+
+// ---- Camera --------------------------------------------------------------------------------
+const DEFAULT_VIEW = { yaw: -2.2, pitch: 0.42, zoom: 0.8 };
+const view = { ...DEFAULT_VIEW };
+const CAM_DIST = 2600;                // ly from the origin; sets the strength of the perspective
+
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
+let W = 0, H = 0;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+// Camera basis: d points from the origin toward the camera, r is screen-right, u is screen-up.
+function basis() {
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+  return { d: [cp * cy, cp * sy, sp], r: [-sy, cy, 0], u: [-sp * cy, -sp * sy, cp] };
+}
+
+function makeProjector() {
+  const B = basis();
+  const focal = 0.42 * Math.min(W, H) * view.zoom * CAM_DIST / DISC_R;
+  const cx = W / 2, cy = H / 2;
+  return function (x, y, z) {
+    const depth = CAM_DIST - (x * B.d[0] + y * B.d[1] + z * B.d[2]);
+    const k = focal / Math.max(depth, 1);
+    return { sx: cx + k * (x * B.r[0] + y * B.r[1]),
+             sy: cy - k * (x * B.u[0] + y * B.u[1] + z * B.u[2]),
+             depth, k };
+  };
+}
+
+// ---- Drawing -------------------------------------------------------------------------------
+let screenPoints = [];                 // for hover hit-testing
+
+function circlePath(P, R, n = 120) {
+  ctx.beginPath();
+  for (let i = 0; i <= n; i++) {
+    const a = 2 * Math.PI * i / n, p = P(R * Math.cos(a), R * Math.sin(a), 0);
+    i ? ctx.lineTo(p.sx, p.sy) : ctx.moveTo(p.sx, p.sy);
+  }
+}
+
+function drawDisc(P) {
+  circlePath(P, DISC_R);
+  ctx.fillStyle = "rgba(70, 110, 190, 0.16)";
+  ctx.fill();
+
+  // Faint spokes every 30 degrees of Galactic longitude.
+  ctx.strokeStyle = "rgba(120, 150, 210, 0.15)";
+  ctx.lineWidth = 1;
+  for (let deg = 0; deg < 360; deg += 30) {
+    const a = deg * Math.PI / 180, p0 = P(0, 0, 0), p1 = P(DISC_R * Math.cos(a), DISC_R * Math.sin(a), 0);
+    ctx.beginPath(); ctx.moveTo(p0.sx, p0.sy); ctx.lineTo(p1.sx, p1.sy); ctx.stroke();
+  }
+
+  for (let i = 1; i <= N_RINGS; i++) {
+    circlePath(P, i * RING_STEP);
+    ctx.strokeStyle = i === N_RINGS ? "rgba(140, 175, 240, 0.55)" : "rgba(120, 155, 220, 0.32)";
+    ctx.stroke();
+  }
+
+  // Ring labels on the side of the disc nearest the camera, so they stay readable.
+  ctx.fillStyle = "rgba(160, 185, 235, 0.75)";
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const a = view.yaw;
+  for (let i = 1; i <= N_RINGS; i++) {
+    const R = i * RING_STEP, p = P(R * Math.cos(a), R * Math.sin(a), 0);
+    ctx.fillText(`${R} ly`, p.sx, p.sy + 2);
+  }
+
+  // Direction markers at the rim.
+  ctx.fillStyle = "rgba(190, 205, 240, 0.85)";
+  ctx.textBaseline = "middle";
+  const marks = [[0, "Galactic centre"], [90, "l = 90°"], [180, "anticentre"], [270, "l = 270°"]];
+  for (const [deg, text] of marks) {
+    const ang = deg * Math.PI / 180, p = P(1.1 * DISC_R * Math.cos(ang), 1.1 * DISC_R * Math.sin(ang), 0);
+    ctx.fillText(text, p.sx, p.sy);
+  }
+}
+
+function drawBlackHoleIcon(x, y) {
+  const g = ctx.createRadialGradient(x, y, 3, x, y, 12);
+  g.addColorStop(0, "rgba(255, 170, 70, 0.95)");
+  g.addColorStop(0.45, "rgba(255, 110, 40, 0.55)");
+  g.addColorStop(1, "rgba(180, 60, 200, 0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, 12, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = "#000";
+  ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 2 * Math.PI); ctx.fill();
+  ctx.strokeStyle = "rgba(255, 220, 160, 0.9)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.ellipse(x, y, 9, 3, -0.35, 0, 2 * Math.PI); ctx.stroke();
+}
+
+function drawObject(o, P) {
+  const p = P(o.x, o.y, o.z), foot = P(o.x, o.y, 0);
+
+  // Stem from the disc to the object, and a small tick where it meets the disc.
+  ctx.strokeStyle = o.isBH ? "rgba(255, 150, 80, 0.6)" : "rgba(170, 190, 230, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(foot.sx, foot.sy); ctx.lineTo(p.sx, p.sy); ctx.stroke();
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.beginPath(); ctx.ellipse(foot.sx, foot.sy, 2.2, 1.2, 0, 0, 2 * Math.PI); ctx.fill();
+
+  if (o.isBH) {
+    drawBlackHoleIcon(p.sx, p.sy);
+  } else {
+    const r = o.radius;
+    const glow = ctx.createRadialGradient(p.sx, p.sy, 0, p.sx, p.sy, r * 2.2);
+    glow.addColorStop(0, o.colour);
+    glow.addColorStop(0.45, o.colour);
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(p.sx, p.sy, r * 2.2, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  if (showRoutes && o.stops.length) drawStopMarker(o, p.sx, p.sy);
+  screenPoints.push({ o, sx: p.sx, sy: p.sy, hitR: o.isBH ? 12 : Math.max(6, o.radius * 1.6) });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const P = makeProjector();
+  screenPoints = [];
+
+  // Objects on the far side of the disc are drawn first, so the translucent disc covers them.
+  const fromAbove = Math.sin(view.pitch) >= 0;
+  const isFar = z => (z < 0) === fromAbove;
+  const behind = [], inFront = [];
+  for (const o of objects) {
+    if (!o.inBase && !showRoutes) continue;
+    (isFar(o.z) ? behind : inFront).push(o);
+  }
+  const byDepth = (a, b) => P(b.x, b.y, b.z).depth - P(a.x, a.y, a.z).depth;   // far first
+  behind.sort(byDepth); inFront.sort(byDepth);
+
+  // Route legs, split where they cross the plane, so each piece goes on the right side of the disc.
+  const farLegs = [], nearLegs = [];
+  if (showRoutes) {
+    for (const [key, path] of Object.entries(routePaths)) {
+      for (let i = 0; i + 1 < path.length; i++) {
+        const a = path[i], b = path[i + 1];
+        const pieces = [];
+        if ((a.z < 0) !== (b.z < 0) && a.z !== 0 && b.z !== 0) {
+          const f = a.z / (a.z - b.z), m = { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), z: 0 };
+          pieces.push([a, m, a.z], [m, b, b.z]);
+        } else {
+          pieces.push([a, b, a.z !== 0 ? a.z : b.z]);
+        }
+        for (const [p, q, z] of pieces) (isFar(z) ? farLegs : nearLegs).push({ p, q, colour: ROUTE_COLOURS[key] });
+      }
+    }
+  }
+
+  drawLegs(farLegs, P);
+  for (const o of behind) drawObject(o, P);
+  drawDisc(P);
+  drawLegs(nearLegs, P);
+  for (const o of inFront) drawObject(o, P);
+  drawLabels();
+}
+
+function drawLegs(legs, P) {
+  ctx.lineWidth = 2;
+  for (const { p, q, colour } of legs) {
+    const a = P(p.x, p.y, p.z), b = P(q.x, q.y, q.z);
+    ctx.strokeStyle = colour;
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawStopMarker(o, sx, sy) {
+  o.stops.forEach(({ key, n }, i) => {
+    const r = o.radius + 4 + 3 * i;
+    ctx.strokeStyle = ROUTE_COLOURS[key];
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillStyle = ROUTE_COLOURS[key];
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(String(n), sx - r * 0.7, sy - r * 0.7);
+  });
+}
+
+function labelFont(o) {
+  return (o.isBH || o.isSun) ? "bold 12px sans-serif" : "11px sans-serif";
+}
+
+function drawLabels() {
+  const placed = [];                   // boxes already taken: [x0, y0, x1, y1]
+  const overlaps = b => placed.some(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+  // Every dot is an obstacle, so labels don't cover stars.
+  for (const s of screenPoints) placed.push([s.sx - 3, s.sy - 3, s.sx + 3, s.sy + 3]);
+
+  const candidates = screenPoints.filter(s => s.o.label && (showNames || s.o.isBH || s.o.isSun))
+                                 .sort((a, b) => a.o.labelPriority - b.o.labelPriority);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  for (const s of candidates) {
+    const o = s.o;
+    ctx.font = labelFont(o);
+    const w = ctx.measureText(o.label).width, gap = o.isBH ? 15 : o.radius + 5;
+    // Try right of the dot, then left, then above, then below.
+    const options = [[s.sx + gap, s.sy], [s.sx - gap - w, s.sy], [s.sx - w / 2, s.sy - gap - 2],
+                     [s.sx - w / 2, s.sy + gap + 2]];
+    for (const [x, y] of options) {
+      const box = [x - 1, y - 7, x + w + 1, y + 7];
+      if (!(o.isBH || o.isSun) && overlaps(box)) continue;   // the special labels always show
+      placed.push(box);
+      ctx.fillStyle = "rgba(5, 7, 15, 0.55)";
+      ctx.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
+      ctx.fillStyle = o.isBH ? "#ffc58a" : o.isSun ? "#ffe9a0" : "rgba(220, 228, 245, 0.88)";
+      ctx.fillText(o.label, x, y);
+      break;
+    }
+  }
+}
+
+// ---- Interaction ---------------------------------------------------------------------------
+let drag = null;
+canvas.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.classList.add("dragging");
+  hideTip();
+});
+canvas.addEventListener("pointermove", e => {
+  if (!drag) { showTipAt(e.clientX, e.clientY); return; }
+  view.yaw -= (e.clientX - drag.x) * 0.006;
+  view.pitch = Math.max(-1.55, Math.min(1.55, view.pitch + (e.clientY - drag.y) * 0.006));
+  drag = { x: e.clientX, y: e.clientY };
+  draw();
+});
+const endDrag = () => { drag = null; canvas.classList.remove("dragging"); };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointerleave", hideTip);
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  view.zoom = Math.max(0.3, Math.min(8, view.zoom * Math.exp(-e.deltaY * 0.0015)));
+  draw();
+}, { passive: false });
+canvas.addEventListener("dblclick", () => { Object.assign(view, DEFAULT_VIEW); draw(); });
+
+document.getElementById("names").addEventListener("change", e => { showNames = e.target.checked; draw(); });
+document.getElementById("showRoutes").addEventListener("change", e => {
+  showRoutes = e.target.checked;
+  routesDiv.style.display = showRoutes ? "block" : "none";
+  draw();
+});
+
+let spinning = false, lastT = 0;
+document.getElementById("spin").addEventListener("change", e => {
+  spinning = e.target.checked;
+  if (spinning) { lastT = performance.now(); requestAnimationFrame(spin); }
+});
+function spin(t) {
+  if (!spinning) return;
+  if (!drag) { view.yaw -= (t - lastT) * 0.00012; draw(); }
+  lastT = t;
+  requestAnimationFrame(spin);
+}
+
+// ---- Tooltip -------------------------------------------------------------------------------
+const tip = document.getElementById("tip");
+function hideTip() { tip.style.display = "none"; }
+
+function fmt(v, digits) { return v === undefined ? "?" : v.toFixed(digits); }
+
+function showTipAt(mx, my) {
+  let best = null, bestD = Infinity;
+  for (const s of screenPoints) {     // later entries are drawn on top, so prefer them on ties
+    const d = Math.hypot(s.sx - mx, s.sy - my);
+    if (d <= s.hitR && d <= bestD) { best = s; bestD = d; }
+  }
+  if (!best) { hideTip(); return; }
+  const s = best.o.data;
+  const title = displayName(s);
+  const lines = [`<b>${title}</b>`];
+  const ids = [s.proper_name, s.bayer, s.flamsteed].filter(x => x && x !== title);
+  if (s.hip) ids.push("HIP " + s.hip);
+  if (s.hd) ids.push("HD " + s.hd);
+  const shownIds = ids.filter(x => x !== title);
+  if (shownIds.length) lines.push(shownIds.join(" · "));
+  if (best.o.isBH) lines.push(s.object_type);
+  if (s.sptype) lines.push("Spectral type " + s.sptype);
+  if (!best.o.isSun) {
+    const ly = s.dist_pc * LY_PER_PC, zly = s.z_gal * LY_PER_PC;
+    lines.push(`${Math.round(ly)} ly (${fmt(s.dist_pc, 1)} pc) away`);
+    lines.push(`${Math.abs(Math.round(zly))} ly ${zly >= 0 ? "north" : "south"} of the Galactic plane`);
+    lines.push(`Apparent mag ${fmt(s.mag, 2)} (${s.mag_band}), absolute mag ${fmt(s.abs_mag, 2)}`);
+  }
+  if (s.note) lines.push(`<span class="note">${s.note}</span>`);
+  for (const { key, n } of best.o.stops) {
+    const legs = ROUTES[key].legs_ly;
+    lines.push(`<span style="color:${ROUTE_COLOURS[key]}">Stop ${n} to ${ROUTES[key].target}:<br>` +
+               `${Math.round(legs[n - 1])} ly from the last stop, ${Math.round(legs[n])} ly to the next</span>`);
+  }
+  if (s.reasons) lines.push(`<span class="note">Shown as ${s.reasons.replaceAll("; ", ", and ")}.</span>`);
+  tip.innerHTML = lines.join("<br>");
+  tip.style.display = "block";
+  const pad = 14, tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.min(mx + pad, W - tw - 4) + "px";
+  tip.style.top = Math.min(my + pad, H - th - 4) + "px";
+}
+
+window.addEventListener("resize", resize);
+resize();
+</script>
+</body>
+</html>
