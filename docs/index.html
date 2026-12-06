@@ -33,7 +33,7 @@
   <p>The disc lies in the Galactic plane, with rings every 100 light years. Each star stands on a line from
      its spot on the disc.</p>
   <p id="count"></p>
-  <p>Drag to rotate, scroll or pinch to zoom, double-click to reset. Hover over a star for details.
+  <p>Drag to rotate, scroll or pinch to zoom, double-click or double-tap to reset. Hover over or tap a star for details.
      Zoom in to see more names.</p>
   <label><input type="checkbox" id="names" checked> Show names</label>
   <label><input type="checkbox" id="showRoutes"> Show routes</label>
@@ -392,6 +392,7 @@ const endDrag = e => {
       resetView();
     } else {
       lastTap = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      showTipAt(e.clientX, e.clientY, 22);   // no hover on touch screens, so a tap shows the details
     }
   } else {
     lastTap = null;
@@ -407,7 +408,8 @@ const endDrag = e => {
 };
 canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
-canvas.addEventListener("pointerleave", hideTip);
+// Touch screens send pointerleave as each touch ends, which would hide the details a tap just showed.
+canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hideTip(); });
 canvas.addEventListener("wheel", e => {
   e.preventDefault();
   setZoom(view.zoom * Math.exp(-e.deltaY * 0.0015));
@@ -440,11 +442,12 @@ function hideTip() { tip.style.display = "none"; }
 
 function fmt(v, digits) { return v === undefined ? "?" : v.toFixed(digits); }
 
-function showTipAt(mx, my) {
+// minR widens the hit area for a fingertip, which is much less precise than a mouse.
+function showTipAt(mx, my, minR = 0) {
   let best = null, bestD = Infinity;
   for (const s of screenPoints) {     // later entries are drawn on top, so prefer them on ties
     const d = Math.hypot(s.sx - mx, s.sy - my);
-    if (d <= s.hitR && d <= bestD) { best = s; bestD = d; }
+    if (d <= Math.max(s.hitR, minR) && d <= bestD) { best = s; bestD = d; }
   }
   if (!best) { hideTip(); return; }
   const s = best.o.data;
@@ -473,8 +476,8 @@ function showTipAt(mx, my) {
   tip.innerHTML = lines.join("<br>");
   tip.style.display = "block";
   const pad = 14, tw = tip.offsetWidth, th = tip.offsetHeight;
-  tip.style.left = Math.min(mx + pad, W - tw - 4) + "px";
-  tip.style.top = Math.min(my + pad, H - th - 4) + "px";
+  tip.style.left = Math.max(4, Math.min(mx + pad, W - tw - 4)) + "px";
+  tip.style.top = Math.max(4, Math.min(my + pad, H - th - 4)) + "px";
 }
 
 window.addEventListener("resize", resize);
