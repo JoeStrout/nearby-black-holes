@@ -1,4 +1,4 @@
-"""Build the neighborhood star catalogue: major stars within ~210 pc, plus fainter stars along
+"""Build the neighborhood star catalog: major stars within ~210 pc, plus fainter stars along
 the routes to Gaia BH21 and Gaia BH27.
 
 Inputs (from fetch_sphere.py and fetch_hipparcos.py):
@@ -166,7 +166,7 @@ def add_geometry(df):
                  distance=df["dist_pc"].to_numpy() * u.pc, frame="icrs").galactic
     df["l"], df["b"] = c.l.deg, c.b.deg
     cart = c.cartesian
-    # Heliocentric Galactic Cartesian: +x toward the Galactic centre, +z toward the north Galactic pole
+    # Heliocentric Galactic Cartesian: +x toward the Galactic center, +z toward the north Galactic pole
     df["x_gal"], df["y_gal"], df["z_gal"] = cart.x.value, cart.y.value, cart.z.value
     for name, bh in BLACK_HOLES.items():
         key = name.split()[-1].lower()  # bh21 / bh27

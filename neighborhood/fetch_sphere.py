@@ -13,7 +13,7 @@ means every star kept has G < MAX_ABS_G + 5 log10(RMAX/10) ≈ 14.6. That avoids
 parallaxes from faint sources. Gaia lacks or mismeasures the very brightest stars (G < ~3);
 build_catalog.py adds those from Hipparcos.
 
-Writes sphere_gaia_raw.csv (catalogue columns only) and sphere_query.adql.
+Writes sphere_gaia_raw.csv (catalog columns only) and sphere_query.adql.
 
 Usage:  micromamba run -n gaia-bh21 python fetch_sphere.py [--rmax 210] [--max-abs-g 8]
 """

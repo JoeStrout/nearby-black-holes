@@ -2,7 +2,7 @@
 
 All of these tables are hosted in the Gaia Archive:
     public.hipparcos_newreduction       van Leeuwen (2007) astrometry, Hp, B-V
-    public.hipparcos                    original catalogue: V, spectral type, HD number, CCDM
+    public.hipparcos                    original catalog: V, spectral type, HD number, CCDM
     gaiadr3.hipparcos2_best_neighbour   HIP -> Gaia DR3 source_id (the DR4 IDs are mostly the same)
     gaiadr4.gaia_source                 DR4 astrometry and photometry for that source_id
 

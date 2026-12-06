@@ -17,7 +17,7 @@ so check primary sources (ESA, the DR4 papers, the Gaia Archive) before relying 
 | Detection | Astrometric wobble of the companion in Gaia data; it is a dormant (non-accreting) BH | ESA; Techlicious |
 | Orbital period | 172.78 ± 0.13 d | Gaia Archive; Mazeh et al. Table |
 
-## Position and catalogue data (Gaia DR4)
+## Position and catalog data (Gaia DR4)
 
 Retrieved 2026-12-04 from the Gaia Archive. The raw rows are in `data/bh21_*.csv`.
 `gaiadr4.bh_two_body_orbit` is the dedicated table of black holes in binaries; `nss_two_body_orbit` and `gaia_source` hold the same astrometry.
@@ -38,8 +38,8 @@ Retrieved 2026-12-04 from the Gaia Archive. The raw rows are in `data/bh21_*.csv
 | Masses | WD M1 = 0.37 (0.34-0.40) M☉ (from an SED fit, then held fixed); BH M2 = 10.24 (9.51-11.03) M☉; astrometric mass function 9.54 M☉ |
 | WD properties (paper, Sect. on BH6/10/17/21) | T_eff ≈ 8600 K, log g ≈ 7.43, H-atmosphere (Koester 2010 models). It sits on the upper edge of the WD cooling track, which points to low mass and past mass transfer |
 
-The RA/Dec is the system's centre of mass at epoch J2017.5. Because the black hole is dark, a₀ is the
-white dwarf's orbit around that centre. The black hole circles it at only about a₀·M1/M2 ≈ 0.23 mas, which is about the
+The RA/Dec is the system's center of mass at epoch J2017.5. Because the black hole is dark, a₀ is the
+white dwarf's orbit around that center. The black hole circles it at only about a₀·M1/M2 ≈ 0.23 mas, which is about the
 size of the position error. To get the position at another epoch, apply the proper motion (about 55 mas/yr) and parallax.
 Note that the `gaia_source` XP-based astrophysical parameters (teff 6598 K, logg 1.18, mh -3.4,
 distance_gspphot 143 pc) assume a single normal star, so they don't apply to a white dwarf. Ignore them.
@@ -71,7 +71,7 @@ The day after DR4 came out, **Gaia BH27** displaced BH21 as the nearest known BH
 
 **Caution:** the `gaiadr4.gaia_source` row (in `data/bh27_gaia_source.csv`) has only a single-star
 solution with ruwe = 6.2, and its orbital motion biases it. It gives parallax 8.85 ± 0.42 mas and
-proper motion (-52.0, -66.3) mas/yr. Use the paper's values instead. That row's position is the WD's photocentre
+proper motion (-52.0, -66.3) mas/yr. Use the paper's values instead. That row's position is the WD's photocenter
 at J2017.5. The BH sits about 100 mas away from it on the sky, depending on orbital phase,
 because the orbit is wide (13.8 au at 129 pc ≈ 107 mas).
 

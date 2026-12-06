@@ -1,6 +1,6 @@
 # Neighborhood: major stars within ~210 pc, and the routes to BH21 and BH27
 
-This folder holds the star catalogue for a 3D map of the solar neighbourhood. The map should be big enough to
+This folder holds the star catalog for a 3D map of the solar neighborhood. The map should be big enough to
 contain both Gaia BH21 (199 pc, Fornax) and Gaia BH27 (129 pc, Hercules), so that we can plot routes from
 the Sun to each that stop at star systems along the way.
 
@@ -22,11 +22,11 @@ nearby landmark stars that are intrinsically fainter (α Cen, ε Eri, τ Cet, ..
 reaches down to about K7/M0 dwarfs.
 
 Key columns:
-- IDs: `hip`, `hd`, `gaia_dr4_source_id`, `ccdm` (double-star catalogue ID), `sptype` (Hipparcos spectral type)
+- IDs: `hip`, `hd`, `gaia_dr4_source_id`, `ccdm` (double-star catalog ID), `sptype` (Hipparcos spectral type)
 - Names: `proper_name` (IAU), `bayer` (e.g. "α CMa", "θ¹ Eri"), `flamsteed` (e.g. "61 Cyg"); `name` is the best of
   these (or Sun / Gaia BH21 / Gaia BH27). 314 proper names, 1,312 Bayer, 2,067 Flamsteed; 2,597 rows have a name
 - Position: `ra`, `dec` (ICRS, at epoch J2017.5 for Gaia rows and J1991.25 for Hipparcos-only rows), `l`, `b`, `dist_pc`
-- Cartesian, in pc, Sun at the origin: `x_gal, y_gal, z_gal` (+x toward the Galactic centre, +z toward the north
+- Cartesian, in pc, Sun at the origin: `x_gal, y_gal, z_gal` (+x toward the Galactic center, +z toward the north
   Galactic pole) and `x_icrs, y_icrs, z_icrs`
 - `mag` with its `mag_band` (G for Gaia rows, V or Hp for Hipparcos-only rows), `vmag` (Hipparcos V where matched),
   `abs_mag` (from `mag`, not corrected for extinction), `bp_rp`

@@ -1,4 +1,4 @@
-# Starmap: an interactive 3D map of the neighbourhood
+# Starmap: an interactive 3D map of the neighborhood
 
 The map page, `docs/index.html`, draws the Sun, Gaia BH21, Gaia BH27 and a set of context stars on a rotatable 3D map. A translucent
 disc lies in the Galactic plane, with rings every 100 light years. Each object stands on a thin line from its
@@ -11,9 +11,9 @@ This folder holds the Python that chooses the stars and routes; the page itself 
   distance, magnitudes, and why it was included.
 - Names are placed in priority order (the black holes, the Sun, then stars by apparent brightness), and a name is
   skipped if it would overlap one already drawn, so zooming in shows more of them. "Show names" toggles them.
-- Orientation: +x points toward the Galactic centre (labelled at the rim), +z toward the north Galactic pole.
-  The rim also marks l = 90°, the anticentre and l = 270°.
-- Star colour comes from the spectral type (or Gaia BP-RP when there is none). Dot size comes from absolute magnitude.
+- Orientation: +x points toward the Galactic center (labeled at the rim), +z toward the north Galactic pole.
+  The rim also marks l = 90°, the anticenter and l = 270°.
+- Star color comes from the spectral type (or Gaia BP-RP when there is none). Dot size comes from absolute magnitude.
 
 ## Choosing the stars
 
@@ -43,7 +43,7 @@ array, which `docs/index.html` loads, because browsers won't let a `file://` pag
 the stops. It also shows the stops that aren't otherwise on the map. `routes.py` plans them, and `make_subset.py`
 runs it:
 
-- Candidates: catalogue stars within `--corridor-ly` (default 30) of the straight Sun→BH line, between the two ends.
+- Candidates: catalog stars within `--corridor-ly` (default 30) of the straight Sun→BH line, between the two ends.
 - No backtracking: each stop is further along the line than the last. With the candidates sorted that way, the best
   route through exactly `--stops` (default 5) of them is found exactly by dynamic programming.
 - Objective (`--route-objective`):
@@ -71,5 +71,5 @@ that are there only as route stops). `docs/stars.js` also has `ROUTES`, with the
 ## Notes
 
 - Names come from `neighborhood/star_names.py`: IAU proper names, else Bayer, else Flamsteed designations.
-  Stars without any are labelled by HIP number (or HD, or Gaia ID) in the tooltip only.
+  Stars without any are labeled by HIP number (or HD, or Gaia ID) in the tooltip only.
 - Magnitudes are in Gaia G for Gaia rows and in V (or Hp) for Hipparcos-only rows, and are not corrected for extinction.

@@ -1,4 +1,4 @@
-"""Attach star names to the neighbourhood catalogue.
+"""Attach star names to the neighborhood catalog.
 
 Sources (downloaded once into name_sources/, ~0.7 MB):
   - IAU Catalog of Star Names (WGSN), maintained by E. Mamajek: official proper names, with HIP and HD numbers.

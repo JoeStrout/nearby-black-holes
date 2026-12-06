@@ -9,9 +9,9 @@ Objectives:
              at most (1 + slack) · L, pick the one whose stops are most notable: lowest total "stop cost", where a
              star's cost is its absolute magnitude, minus `name_bonus` if it has a name or Bayer/Flamsteed
              designation. A small cost per unit length (`length_weight`, per pc) breaks ties toward shorter routes.
-  "minimax"  minimise the longest leg, then (within `slack`) the total length. Evenly spaced, but the stops are
+  "minimax"  minimize the longest leg, then (within `slack`) the total length. Evenly spaced, but the stops are
              mostly anonymous dwarfs.
-  "shortest" minimise the total length. In a dense corridor this is nearly the straight-line distance whichever
+  "shortest" minimize the total length. In a dense corridor this is nearly the straight-line distance whichever
              stars are chosen, so the stops tend to bunch up and the legs are very uneven.
 """
 
@@ -53,7 +53,7 @@ def plan_route(stars, bh_name, stops=5, corridor_pc=10.0, objective="notable", s
     stop (1..stops), leg_pc (length of the leg arriving at this stop), and attributes total_pc, legs_pc
     (all stops + 1 legs, the last one arriving at the black hole), straight_pc, min_longest_pc and n_candidates.
 
-    `stars` is the neighbourhood catalogue (needs x/y/z_gal, dist_pc, abs_mag, name and the t_/r_perp_ columns).
+    `stars` is the neighborhood catalog (needs x/y/z_gal, dist_pc, abs_mag, name and the t_/r_perp_ columns).
     """
     key = BH_KEYS[bh_name]
     bh = stars[stars["name"] == bh_name].iloc[0]

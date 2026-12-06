@@ -21,14 +21,14 @@ Data Release 4 (DR4), and **Gaia BH27**, announced a day later.
   Proper motion (+49.3, -25.4) mas/yr. G = 18.3.
 - Orbit: P = 172.78 d, nearly circular; white dwarf 0.37 M☉ + black hole 10.24 M☉.
 
-All sources, and the full set of catalogue values with the source of each, are in
+All sources, and the full set of catalog values with the source of each, are in
 **[references.md](references.md)**. Add new sources there and note where each number came from. Treat facts from news stories as provisional until the paper or
 the archive confirms them.
 
 ## Layout
 
 Sub-projects:
-- `neighborhood/`: catalogue of major stars within 210 pc (Gaia DR4 + Hipparcos), plus fainter stars in
+- `neighborhood/`: catalog of major stars within 210 pc (Gaia DR4 + Hipparcos), plus fainter stars in
   corridors toward BH21 and BH27, for a 3D map with routes. Output: `neighborhood/neighborhood_stars.csv`.
   The raw downloads were deleted to keep backups small, so a rebuild must re-download them (~25 min).
   Star names (IAU proper names, Bayer, Flamsteed) come from `neighborhood/star_names.py`.

@@ -7,7 +7,7 @@ taken as 1000/parallax (pc). A star is kept if:
     parallax_over_error > MIN_POE
 
 Writes:
-    gaia_raw.csv          everything the archive returned (catalogue columns only)
+    gaia_raw.csv          everything the archive returned (catalog columns only)
     stars_sun_to_bh21.csv the same rows plus derived columns and a quality flag
 
 Usage:  micromamba run -n gaia-bh21 python fetch_gaia.py [--radius 25] [--tmax 225]
@@ -167,7 +167,7 @@ def add_derived(df):
     t = u_bh @ xyz
     df["t_pc"] = t
     df["r_perp_pc"] = np.sqrt(np.maximum(df["dist_pc"] ** 2 - t ** 2, 0.0))
-    # Heliocentric Galactic Cartesian (X toward the Galactic centre, Z toward the north Galactic pole), pc
+    # Heliocentric Galactic Cartesian (X toward the Galactic center, Z toward the north Galactic pole), pc
     c = SkyCoord(l=df["l"].to_numpy() * u.deg, b=df["b"].to_numpy() * u.deg,
                  distance=df["dist_pc"].to_numpy() * u.pc, frame="galactic")
     cart = c.cartesian

@@ -2,7 +2,7 @@
 
 Keeps stars within --max-ly of the Sun that are any of:
   - luminous: the N most intrinsically bright (lowest abs_mag)
-  - bright:   brighter than --landmark-mag in our sky (Hipparcos V where known, else the catalogue mag),
+  - bright:   brighter than --landmark-mag in our sky (Hipparcos V where known, else the catalog mag),
               i.e. the stars that make up the constellation figures
   - near:     closer than --near-ly and with a name or Bayer/Flamsteed designation (α Cen, Sirius, 61 Cyg, ...)
 plus the Sun and the two black holes, which are always kept (BH21, at 650 ly, may lie beyond --max-ly).
